@@ -16,9 +16,16 @@ def main():
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--seed", type=int, default=41)
     parser.add_argument("--cuda", action="store_true")
+    parser.add_argument("--decoder", choices=["three", "full"], default="three")
+    parser.add_argument("--exaggeration", type=float, default=0.48)
+    parser.add_argument("--temperature", type=float, default=0.77)
     args = parser.parse_args()
     if not args.text.strip() or args.runs < 1:
         parser.error("Provide text and at least one run")
+    if not 0.0 <= args.exaggeration <= 2.0 or args.temperature <= 0:
+        parser.error(
+            "Exaggeration must be between 0 and 2 and temperature must be positive"
+        )
     audio, sr = sf.read(args.reference, dtype="float32")
     if sr != 24000 or audio.ndim != 1:
         parser.error("Expected 24 kHz mono reference")
@@ -49,7 +56,13 @@ def main():
         return session
 
     enc, emb, lm, dec = map(
-        load, ["speech_encoder", "embed_tokens", "language_model_q4", "three"]
+        load,
+        [
+            "speech_encoder",
+            "embed_tokens",
+            "language_model_q4",
+            "three" if args.decoder == "three" else "conditional_decoder",
+        ],
     )
     c, p, v, f = enc.run(None, {"audio_values": audio[None]})
     tok = Tokenizer.from_file("models/tokenizer.json")
@@ -69,7 +82,9 @@ def main():
             x = emb.run(
                 None,
                 dict(
-                    input_ids=ids, position_ids=pos, exaggeration=np.array([0.48], "f")
+                    input_ids=ids,
+                    position_ids=pos,
+                    exaggeration=np.array([args.exaggeration], "f"),
                 ),
             )[0]
             if not j:
@@ -87,7 +102,7 @@ def main():
             if j == 0:
                 rng = np.random.default_rng(args.seed)
             top = z.argsort()[-32:]
-            probs = np.exp((z[top] - z.max()) / 0.77)
+            probs = np.exp((z[top] - z.max()) / args.temperature)
             a = int(rng.choice(top, p=probs / probs.sum()))
             if a == 6562:
                 break

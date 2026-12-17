@@ -37,3 +37,12 @@ The first run writes the file. Each run reports generation and decoding separate
 On a shared RTX 4070, three warm runs of the phone story with a private reference averaged 2.061 s for 145 speech tokens and 0.377 s for decoding. Total 2.438 s for 5.80 s of audio (real-time factor 0.42). A separate fixed 153-token decoder test averaged 0.501 s over five warm runs versus 13.64 s in one CPU run. Different references and load will change timings. The full clip must finish before playback starts.
 
 Only use recordings with appropriate permissions. Keep voice data local. Review consent, disclosure and opt-out requirements before deploying any calling system.
+# Casual reference prompt
+
+Use a clean 24 kHz mono reference recording with permission.
+
+~~~sh
+python say.py "Oh, okay. So when you're out on a job, you're, like... you're just calling people back whenever you get a chance?" --reference voice.wav --exaggeration 0.4 --temperature 0.75 --seed 66 --decoder three --output casual.wav
+~~~
+
+Set `--decoder full` for the original ten-step FP32 decoder. The speech transformer remains INT4. Each CLI call generates a complete utterance. See [voice experiment notes](VOICE_EXPERIMENTS.md) for the mixed-decoder baseline, known artifacts and comparison method.
