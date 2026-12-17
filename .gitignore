@@ -1,0 +1,9 @@
+models/
+*.wav
+*.mp4
+*.npz
+*.onnx*
+.env*
+.venv/
+__pycache__/
+*.log
