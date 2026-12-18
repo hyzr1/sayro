@@ -140,6 +140,7 @@ def main():
     parser.add_argument("--label", default="run", help="Name for this configuration, e.g. control")
     parser.add_argument("--output", help="JSONL path (default: results/<label>-<time>.jsonl)")
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
+    parser.add_argument("--models", default="models", help="Folder of ONNX files, e.g. one with a fine-tuned language_model_q4.onnx")
     parser.add_argument(
         "--generator", choices=["bound", "reference"], default="bound",
         help="Token loop: bound keeps the KV cache on device; reference is the original control",
@@ -193,7 +194,7 @@ def main():
 
     vram = VramMonitor(args.gpu_index).start() if args.cuda else None
     t0 = time.perf_counter()
-    engine = Engine(args.decoder, args.cuda, threads=args.threads, generator=args.generator)
+    engine = Engine(args.decoder, args.cuda, models=args.models, threads=args.threads, generator=args.generator)
     load_s = time.perf_counter() - t0
     t0 = time.perf_counter()
     engine.condition(reference)
@@ -227,6 +228,8 @@ def main():
                 },
                 "config": {
                     "decoder": args.decoder,
+                    "models": args.models,
+                    "language_model_sha256": sb.sha256_file(str(Path(args.models) / "language_model_q4.onnx_data")),
                     "generator": args.generator,
                     "cuda": args.cuda,
                     "threads": args.threads,

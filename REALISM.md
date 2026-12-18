@@ -92,10 +92,37 @@ The library's own `T3.loss` scores each speech position against its own input to
 
 - authorized conversational recordings, a few hours from the target speaking style, prepared with `dataset.py`
 - a CUDA GPU. At about 12 s per utterance-step on CPU, real training is impractical without one.
-- a verified ONNX export. [export_lm.py](export_lm.py) rewrites the 4-bit weights of the pinned `language_model_q4` graph from a merged `t3_cfg.safetensors`, keeping every input, output and cache layout, so Sayro's engine runs it unchanged. It has not been run yet. Check it first with `python export_lm.py CKPT/t3_cfg.safetensors --verify`, which must reproduce the pinned model byte for byte from the original weights. Then export the merged model:
+
+## 6. ONNX export of a fine-tuned model
+
+[export_lm.py](export_lm.py) turns a merged `t3_cfg.safetensors` into a `language_model_q4.onnx` that Sayro's engine runs unchanged. It needs only `numpy`, `onnx`, `onnxruntime` and `safetensors`, so it runs in the main environment.
+
+A LoRA changes only the weights of the attention and MLP projections. So the script keeps the pinned graph and rewrites its 151 4-bit matrices from the checkpoint: fused q/k/v, o, gate, up and down in each of 30 layers, plus the output head. It also copies the norm weights. It quantizes the same way as ONNX Runtime's builder: symmetric, blocks of 32, scale = signed peak / -8. Every input, output and cache layout stays the same.
 
 ~~~sh
-python export_lm.py runs/lora1/merged/t3_cfg.safetensors --out models/language_model_lora_q4.onnx
+python export_lm.py CKPT/t3_cfg.safetensors --verify
+mkdir models-lora1
+copy models\* models-lora1\        # then overwrite the language model:
+python export_lm.py runs/lora1/merged/t3_cfg.safetensors --out models-lora1/language_model_q4.onnx
+python bench.py --models models-lora1 --label lora1
 ~~~
 
-Then compare the merged model against the best reference-conditioning setting, with `bench.py` and `compare.py` first (no new failures), and then a blind listening test.
+`say.py`, `bench.py` and `stream_bench.py` take `--models`. `bench.py` records the language model's SHA-256 in each run's metadata.
+
+**Checked:**
+
+- `--verify` on the original checkpoint matches the pinned file. All 151 scale tensors and 61 norm weights are identical. Of 512 million 4-bit values, 4,798 (0.001%) differ by one step. Each sits exactly halfway between two steps, where the original builder's floating-point order rounded the other way. The check fails on anything else.
+- The practice model from section 5 exported, loaded in ONNX Runtime with the pinned inputs, and ran through Sayro's engine with no benchmark errors or warnings.
+- Logits on one prompt, compared on identical inputs:
+
+| Comparison | Top-1 agreement | Logit correlation |
+|---|---|---|
+| Original PyTorch vs pinned ONNX (normal 4-bit loss) | 70% | 0.9971 |
+| Merged PyTorch vs exported ONNX | 59% | 0.9966 |
+| Merged PyTorch vs pinned ONNX (fine-tune lost) | 62% | 0.9954 |
+
+  The LoRA's change to the logits carries into ONNX with correlation 0.78. The rest is 4-bit rounding. The practice LoRA is tiny (6 steps), so its change is about the same size as the quantization error; a real run should stand out more. If 4-bit rounding washes out a real fine-tune, the fp16 export path is the fallback, and it is not built.
+
+- The original checkpoint, exported and run through Sayro's engine: the most likely next token always matches the pinned model's, and the sampling distributions differ by about 1% per step (total variation). That changes sampled tokens, so the same seed gives a different take within a few tokens. Use the export of the original checkpoint, not the pinned file, as the control for a fine-tune, so both sides carry the same rounding.
+
+Then compare the fine-tuned model against the best reference-conditioning setting, with `bench.py` and `compare.py` first (no new failures), and then a blind listening test.
