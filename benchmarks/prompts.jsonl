@@ -1,0 +1,30 @@
+{"id": "casual-01", "category": "casual", "text": "Oh, okay. So when you're out on a job, you're just calling people back whenever you get a chance?"}
+{"id": "casual-02", "category": "casual", "text": "Yeah, no, totally. That makes sense."}
+{"id": "casual-03", "category": "casual", "text": "Hey! Thanks for calling back. How's your week going so far?"}
+{"id": "casual-04", "category": "casual", "text": "Honestly? I'd probably do the same thing in your shoes."}
+{"id": "casual-05", "category": "casual", "text": "Mm-hm. Got it. Let me just pull that up real quick."}
+{"id": "casual-06", "category": "casual", "text": "Okay, so I just spent like ten minutes looking for my phone. And I was on the phone."}
+{"id": "question-01", "category": "question", "text": "What would be the best time to reach you, mornings or afternoons?"}
+{"id": "question-02", "category": "question", "text": "Is this for your home, or is it for a business?"}
+{"id": "question-03", "category": "question", "text": "Can I ask what made you start looking for a new provider?"}
+{"id": "question-04", "category": "question", "text": "Would it help if I sent you a quick summary by text?"}
+{"id": "question-05", "category": "question", "text": "Sorry, could you repeat that last part for me?"}
+{"id": "objection-01", "category": "objection", "text": "I hear you. A lot of our customers felt the same way before they tried it."}
+{"id": "objection-02", "category": "objection", "text": "That's fair. If price weren't an issue, would this be something you'd want?"}
+{"id": "objection-03", "category": "objection", "text": "Totally understand you're busy. Would two minutes now work, or should I call back later?"}
+{"id": "objection-04", "category": "objection", "text": "No pressure at all. I just didn't want you to miss out on the discount."}
+{"id": "objection-05", "category": "objection", "text": "Right, and that's exactly why we offer a thirty-day money-back guarantee."}
+{"id": "price-01", "category": "price", "text": "The basic plan is $49 a month, and the premium plan is $89.", "key_terms": ["49", "89"]}
+{"id": "price-02", "category": "price", "text": "Your total comes to $1,249.50, including tax.", "key_terms": ["1,249.50"]}
+{"id": "price-03", "category": "price", "text": "That's 15% off, so you'd save about $180 a year.", "key_terms": ["15%", "180"]}
+{"id": "price-04", "category": "price", "text": "Installation is a one-time fee of $199, and there's no contract.", "key_terms": ["199"]}
+{"id": "price-05", "category": "price", "text": "We can do $2.99 per call, or a flat rate of $350 for unlimited.", "key_terms": ["2.99", "350"]}
+{"id": "name-01", "category": "name", "text": "Hi, is this Siobhan? This is Maya calling from Northgate Dental.", "key_terms": ["Siobhan", "Maya", "Northgate"]}
+{"id": "name-02", "category": "name", "text": "Thanks, Mr. Nguyen. I'll let Dr. Okonkwo know you called.", "key_terms": ["Nguyen", "Okonkwo"]}
+{"id": "name-03", "category": "name", "text": "Could you spell your last name for me? Was that Kowalczyk?", "key_terms": ["Kowalczyk"]}
+{"id": "name-04", "category": "name", "text": "Great, I've booked you in with Priya at our Fairhaven office.", "key_terms": ["Priya", "Fairhaven"]}
+{"id": "date-01", "category": "date", "text": "Your appointment is on Tuesday, March 3rd at 2:30 PM.", "key_terms": ["Tuesday", "March 3rd", "2:30"]}
+{"id": "date-02", "category": "date", "text": "We're open Monday through Friday, 8 AM to 6 PM.", "key_terms": ["Monday", "Friday", "8", "6"]}
+{"id": "date-03", "category": "date", "text": "The offer ends on 12/31, so you've got about two weeks.", "key_terms": ["12/31"]}
+{"id": "date-04", "category": "date", "text": "I can fit you in on the 14th or the 21st. Which works better?", "key_terms": ["14th", "21st"]}
+{"id": "date-05", "category": "date", "text": "Your warranty runs until June 2028, and your next service is due in 90 days.", "key_terms": ["June 2028", "90"]}

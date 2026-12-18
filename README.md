@@ -2,7 +2,7 @@
 
 Experimental English text-to-speech for conversational sales agents. Sayro runs Chatterbox locally with a quantized speech transformer and a three-step, mixed INT4 decoder. It produces one complete 24 kHz WAV per request. Streaming, transcription and calls are future work.
 
-**Model team** · [Start with the engineering roadmap](ROADMAP.md)
+**Model team** · [Start with the engineering roadmap](ROADMAP.md) · [Run the benchmark](BENCHMARK.md) · [Streaming](STREAMING.md) · [Realism](REALISM.md) · [Speculative decoding](SPECULATIVE.md)
 
 ## Run a demo
 

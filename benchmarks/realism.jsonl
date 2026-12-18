@@ -1,0 +1,12 @@
+{"id": "real-01", "category": "casual", "text": "Oh, okay. So when you're out on a job, you're, like... you're just calling people back whenever you get a chance?"}
+{"id": "real-02", "category": "casual", "text": "Yeah, um, so basically, it just answers the phone for you. That's kind of it."}
+{"id": "real-03", "category": "casual", "text": "Wait, sorry, let me back up. You said Tuesday, right?"}
+{"id": "real-04", "category": "casual", "text": "Ha, no, I totally get it. Honestly, I'd be the same way."}
+{"id": "real-05", "category": "question", "text": "And, uh, how many calls would you say you miss in a normal week?"}
+{"id": "real-06", "category": "question", "text": "Okay, gotcha. And is that, like, mostly evenings, or all over the place?"}
+{"id": "real-07", "category": "objection", "text": "Mm, yeah, that's fair. I mean, nobody wants another subscription, right?"}
+{"id": "real-08", "category": "objection", "text": "Right, right. And look, if it doesn't work for you, you just cancel. No hard feelings."}
+{"id": "real-09", "category": "price", "text": "So it's, uh, forty-nine a month. Well, $49, plus tax.", "key_terms": ["49"]}
+{"id": "real-10", "category": "date", "text": "Perfect. So I've got you down for, let's see... Thursday at 3:15?", "key_terms": ["Thursday", "3:15"]}
+{"id": "real-11", "category": "name", "text": "Oh, hey, Marcus! Yeah, no, I remember you. How'd the roof job go?", "key_terms": ["Marcus"]}
+{"id": "real-12", "category": "casual", "text": "Hmm. Okay, let me think. Yeah, I can probably make that work."}

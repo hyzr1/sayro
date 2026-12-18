@@ -1,4 +1,11 @@
 models/
+results/
+clips/
+stream-clips/
+realism/
+listening/
+data/
+ratings-*.json
 *.wav
 *.mp4
 *.npz
