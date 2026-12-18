@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--seed", type=int, default=41)
     parser.add_argument("--cuda", action="store_true")
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
-    parser.add_argument("--generator", choices=["bound", "reference"], default="bound")
+    parser.add_argument("--generator", choices=["bound", "reference"], default="reference")
     parser.add_argument("--exaggeration", type=float, default=0.48)
     parser.add_argument("--temperature", type=float, default=0.77)
     args = parser.parse_args()

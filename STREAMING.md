@@ -45,10 +45,19 @@ Times run from the call to `stream` (text arrival) to each chunk being ready. A 
 
 Window mode reaches first audio 2.3× sooner than phrase mode at p50, and seams cost under 1 dB above the decoder's own variation. On CPU, neither meets the target. Window first audio is roughly 0.4 s prefill + 0.25 s for 12 tokens + 0.65 s for the first decode. Every window run had gaps because the CPU computes 2 s for every second of audio. No chunk was ever produced after a cancel. Window cancels landed during token generation, so their worst case (one decoder call) was not exercised.
 
-**Not yet measured: the RTX 4070.** There, the offline decoder handled 331 tokens (prompt plus speech) in 0.38 s, so a 62-token first window should take well under 100 ms. With the bound token loop, a rough estimate of first audio is 150 to 250 ms, with compute well below real time. That estimate is the claim to test. Listen to `stream-clips/*.window.wav` for seams before relying on the numbers.
+## GPU results (RTX 3060 12 GB, 30 prompts, 2 timed runs each)
+
+| mode | first audio p50 / p95 | runs with gaps | compute ÷ audio | spectral distance vs offline | cancel |
+| --- | --- | --- | --- | --- | --- |
+| window | 0.70 s / 0.73 s | 60/60 | 0.92 | 8.2 dB (floor 7.3) | ≤ 14 ms |
+| phrase | 1.31 s / 1.98 s | 4/60 | 0.55 | 8.2 dB (floor 7.2) | ≤ 12 ms |
+
+**The 300 ms target is not met on this card.** Window mode computes slightly faster than real time overall, but too slowly to keep up between chunks: every run had a gap, 0.50 s in total at the median. Phrase mode plays almost without gaps but starts later. The RTX 4070 is not measured yet. Listen to `stream-clips/*.window.wav` for seams.
 
 ## Next
 
-- Run `stream_bench.py --cuda` and tune `--first-tokens` down (try 4 and 6) if p50 is above 300 ms, checking that spectral distance stays near the floor.
+- Move the language model's attention onto the GPU (see P1 in [BENCHMARK.md](BENCHMARK.md)). It speeds up both the wait for the first tokens and every later chunk.
+- Measure how the first 0.70 s divides between prefill, the first 12 tokens and the first decode.
+- Tune `--first-tokens` down (try 4 and 6), checking that spectral distance stays near the floor. Try larger `--chunk-tokens` or a `--prebuffer-ms` to remove gaps.
 - If prefill dominates, cache the reference conditioning part of the language model's KV cache once per voice instead of re-running it for every utterance.
 - The application owner can build against `stream` and `to_pcm16` now.

@@ -33,21 +33,26 @@ Verify cost per pass, relative to one token: k=2 1.33×, k=3 1.52×, k=4 1.58×,
 
 ## What a trained draft must reach
 
-The table shows the acceptance needed to break even, and to reach 1.5×, by lookahead k. The GPU rows assume a pass over k+1 tokens costs 1.1× one step. That assumption is unmeasured: run `study --cuda` on the RTX 4070 to replace it.
+The tables show the acceptance needed to break even, and to reach 1.5×, by lookahead k.
 
-| | draft cost | k=2 | k=3 | k=4 |
-| --- | --- | --- | --- | --- |
-| CPU | 0.05× | 0.43 / 0.80 | 0.44 / 0.72 | 0.52 / 0.74 |
-| CPU | 0.15× | 0.54 / 0.91 | 0.55 / 0.82 | 0.62 / 0.83 |
-| GPU (assumed) | 0.05× | 0.17 / 0.52 | 0.20 / 0.50 | 0.23 / 0.50 |
-| GPU (assumed) | 0.15× | 0.31 / 0.66 | 0.37 / 0.64 | 0.42 / 0.66 |
+| CPU | k=2 | k=3 | k=4 |
+| --- | --- | --- | --- |
+| draft cost 0.05× | 0.43 / 0.80 | 0.44 / 0.72 | 0.52 / 0.74 |
+| draft cost 0.15× | 0.54 / 0.91 | 0.55 / 0.82 | 0.62 / 0.83 |
 
-So a distilled draft costing about 15% of a full step needs about **0.65 acceptance on GPU** for a 1.5× gain, against 0.24 for the best untrained cut. On GPU, small per-step launch overheads may also make a 4-layer draft cost more than 15% of a full step. Measure that rather than assume it.
+| RTX 3060 | k=3 | k=5 | k=7 |
+| --- | --- | --- | --- |
+| draft cost 0.05× | 0.73 / 1.00 | 0.70 / 0.87 | 0.68 / 0.83 |
+| draft cost 0.13× | 0.79 / not possible | 0.75 / 0.92 | 0.74 / 0.88 |
+
+The GPU rows use measured costs (30 prompts): a one-token step takes 16.2 ms, and a pass over 2 to 8 tokens costs a nearly flat **2.4× to 2.7×** one step. A 4-layer draft costs 0.13×. An earlier version of this page assumed 1.1× per pass, which was far too optimistic. Acceptance matches the CPU run (0.05 to 0.19 for 4 to 16 layers), and the best untrained option would run at 0.42× speed.
+
+So on this GPU a distilled draft needs about **0.88 acceptance** for a 1.5× gain, against 0.19 for the best untrained cut measured there. The language model's attention currently runs on the CPU even with `--cuda` (see P1 in [BENCHMARK.md](BENCHMARK.md)). Moving it to the GPU will change these costs, so measure again after that.
 
 ## Recommendation
 
-1. **Run `python speculative.py study --cuda`** on the RTX 4070 to get real GPU verify and draft costs. This takes minutes and decides how good a draft must be.
-2. **Distill a draft only if those numbers leave room.** Train a 4- to 6-layer draft, or trained exit heads on the existing layers, to match the full model's token distribution. Distillation needs no recordings: the training data is the full model's own output on text, so it has no consent issue. It does need the PyTorch checkpoint and a GPU. Track acceptance with `study` and keep going only past the GPU threshold above.
+1. **Fix GPU attention first** (P1 in BENCHMARK.md), then rerun `python speculative.py study --cuda`. It takes about a minute and decides how good a draft must be.
+2. **Distill a draft only if those numbers leave room.** At today's costs they don't. If they improve, train a 4- to 6-layer draft, or trained exit heads on the existing layers, to match the full model's token distribution. Distillation needs no recordings: the training data is the full model's own output on text, so it has no consent issue. It does need the PyTorch checkpoint and a GPU. Track acceptance with `study`.
 3. **Defer RL** (adaptive compute), as the roadmap says. There is still no measured speed/quality tradeoff to optimize.
 
 **Cheaper option:** a two-step decoder (`build.py` supports 2 steps) cuts decoder time, which matters most for the first streaming chunk. The roadmap allows it only if blind listening supports it, and the `listen.py` test is ready for that.

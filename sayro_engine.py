@@ -2,11 +2,12 @@
 
 Two token generators produce the same tokens for the same seed:
 
-- "bound" (default) keeps the KV cache and embeddings on the execution device
-  with ONNX Runtime I/O binding, so on CUDA only the last logits row crosses
-  to the host each step.
-- "reference" is the original say.py loop, which copies the whole cache to the
-  host and back every step. Keep it as the control.
+- "reference" (default) is the original say.py loop. It passes the KV cache
+  through host memory every step.
+- "bound" keeps the KV cache and embeddings on the execution device with ONNX
+  Runtime I/O binding. With the current INT4 model it is slower on CUDA: the
+  CUDA GroupQueryAttention kernel takes only 16-bit floats, so this 32-bit
+  model's attention runs on the CPU and a GPU cache is copied back every step.
 """
 
 import os
@@ -64,7 +65,7 @@ def _enable_cuda_dlls():
 
 
 class Engine:
-    def __init__(self, decoder="three", cuda=False, models="models", threads=4, generator="bound"):
+    def __init__(self, decoder="three", cuda=False, models="models", threads=4, generator="reference"):
         if decoder not in DECODERS:
             raise ValueError(f"Unknown decoder {decoder!r}")
         if generator not in GENERATORS:
@@ -141,12 +142,14 @@ class Engine:
             name: ort.OrtValue.ortvalue_from_numpy(empty, self.device, 0)
             for name in self.past_names
         }
-        eb, lb = self.emb.io_binding(), self.lm.io_binding()
         rng = np.random.default_rng(seed)
         seq = [START_TOKEN]
         seen = None
         n = 0
         for j in range(MAX_TOKENS):
+            # Fresh bindings each step: ONNX Runtime 1.23 mixes up names when a
+            # cleared binding is reused.
+            eb, lb = self.emb.io_binding(), self.lm.io_binding()
             eb.bind_cpu_input("input_ids", ids)
             eb.bind_cpu_input("position_ids", pos)
             eb.bind_cpu_input("exaggeration", ex)
@@ -173,10 +176,6 @@ class Engine:
             out = lb.get_outputs()
             z = out[0].numpy()[0, -1].copy()
             cache = {self.present_to_past[k]: val for k, val in zip(self.present_names, out[1:])}
-            lb.clear_binding_inputs()
-            lb.clear_binding_outputs()
-            eb.clear_binding_inputs()
-            eb.clear_binding_outputs()
 
             # Same sampling as the reference loop, without sorting the whole vocabulary.
             if seen is None:

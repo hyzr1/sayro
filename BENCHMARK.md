@@ -2,6 +2,17 @@
 
 Roadmap P0. `bench.py` runs the 30 prompts in [benchmarks/prompts.jsonl](benchmarks/prompts.jsonl) and writes one JSONL file. `compare.py` checks a candidate against the control and exits 1 on a regression. Keep the three-step build as the control.
 
+## One command on the GPU
+
+Install the CUDA build as in the README, close games and other GPU programs, then:
+
+~~~sh
+python gpu_run.py --quick   # a few minutes: checks the setup on 3 prompts
+python gpu_run.py           # everything: 25 minutes on an RTX 3060
+~~~
+
+`gpu_run.py` checks Python, onnxruntime-gpu, the driver and a real CUDA session, downloads and builds the models if needed, then runs the token-loop A/B and `compare.py` (P1), `stream_bench.py` (P2) and `speculative.py study` (P4). A failing step is logged and the run carries on. It writes `results/gpu-run-<time>/` with `SUMMARY.md`, the raw JSONL, the environment and a full log, and zips that folder to send back. `--no-audio` leaves the streaming clips out.
+
 ## Run
 
 Set up as in the README, then run each configuration on the same machine with nothing else on the GPU.
@@ -40,9 +51,9 @@ The same seed should give the same tokens on every run. The summary lists prompt
 
 ## P1: token loop A/B
 
-`--generator bound` (the default) keeps the language model's KV cache and the token embeddings on the execution device using ONNX Runtime I/O binding. Only the last row of logits comes back to the host each step. `--generator reference` is the original loop, which copies the whole cache (about 50 MB at 200 tokens) to the host and back on every token. Both produce identical tokens for the same seed. `tests/test_engine_smoke.py` checks this, and `compare.py` reports it.
+`--generator reference` (the default) is the original loop, which passes the KV cache through host memory on every token. `--generator bound` keeps the cache and the token embeddings on the execution device with ONNX Runtime I/O binding. Both produce identical tokens for the same seed. `tests/test_engine_smoke.py` checks this, and `compare.py` reports it.
 
-Run both on the RTX 4070 in the same session:
+`gpu_run.py` runs both, or by hand:
 
 ~~~sh
 python bench.py --cuda --generator reference --label control --output results/control.jsonl
@@ -50,9 +61,22 @@ python bench.py --cuda --generator bound --label bound --output results/bound.js
 python compare.py results/control.jsonl results/bound.jsonl --min-generation-gain 0.25
 ~~~
 
-Expect 30/30 identical tokens. If they differ, CUDA kernel numerics changed, and the clips need a listen before the timing counts. If the bound loop fails on CUDA, use `--generator reference` and keep the error.
+**RTX 3060 12 GB, onnxruntime-gpu 1.23.2, 30 prompts, 3 timed runs each:**
 
-On a Ryzen 5 3600XT CPU, the two loops tie: in an interleaved A/B run in one process they took 21.5 and 22.6 ms per token (median). Model compute is 97% of CPU generation time, and 6 threads were no faster than 4. The gain is expected only where host-device copies dominate, which is the GPU, where the README's figure works out to 14 ms per token. That expectation is not measured yet.
+| | reference | bound |
+| --- | --- | --- |
+| generation p50 / p95 | 1.50 s / 2.31 s | 2.68 s / 4.35 s |
+| tokens/s p50 | 68.6 | 38.6 |
+| decoder p50 | 0.39 s | 0.40 s |
+| total p50 | 1.89 s | 3.07 s |
+| real-time factor p50 | 0.46 | 0.75 |
+| peak VRAM (whole GPU) | 3.0 GB | 3.0 GB |
+
+All 180 runs passed and 30/30 prompts gave identical tokens, but **the bound loop is 78% slower, so P1's 25% target is not met.** Profiling shows why: all 30 `GroupQueryAttention` nodes run on the CPU while the rest of the model runs on the GPU. Keeping the cache on the GPU then adds a copy each way per layer on every token.
+
+**Next step for P1:** ONNX Runtime 1.23's CUDA attention kernel ran only when given 16-bit floats and separate q, k and v. A prototype graph that splits q/k/v and casts only the attention and cache to fp16 moved all 30 nodes to the GPU. With the cache kept there, a step took about 8.3 ms instead of 10.3 ms (random inputs, 80 steps, three alternating runs), with the same top token as the original on every step. That is about 19% faster per step. It is not in this repo yet, and has not been tested on real speech.
+
+On a Ryzen 5 3600XT CPU, the two loops tie: in an interleaved A/B run in one process they took 21.5 and 22.6 ms per token (median). Model compute is 97% of CPU generation time, and 6 threads were no faster than 4.
 
 ## Decoder A/B on identical tokens
 

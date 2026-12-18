@@ -116,7 +116,7 @@ def main():
     parser.add_argument("--label", default="stream")
     parser.add_argument("--output")
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
-    parser.add_argument("--generator", choices=["bound", "reference"], default="bound")
+    parser.add_argument("--generator", choices=["bound", "reference"], default="reference")
     parser.add_argument("--cuda", action="store_true")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--modes", nargs="+", choices=["window", "phrase"], default=["window", "phrase"])

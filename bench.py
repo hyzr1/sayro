@@ -141,7 +141,7 @@ def main():
     parser.add_argument("--output", help="JSONL path (default: results/<label>-<time>.jsonl)")
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
     parser.add_argument(
-        "--generator", choices=["bound", "reference"], default="bound",
+        "--generator", choices=["bound", "reference"], default="reference",
         help="Token loop: bound keeps the KV cache on device; reference is the original control",
     )
     parser.add_argument("--cuda", action="store_true")
