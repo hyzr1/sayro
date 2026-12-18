@@ -142,7 +142,7 @@ def main():
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
     parser.add_argument("--models", default="models", help="Folder of ONNX files, e.g. one with a fine-tuned language_model_q4.onnx")
     parser.add_argument(
-        "--generator", choices=["bound", "reference"], default="bound",
+        "--generator", choices=["bound", "reference"], default="reference",
         help="Token loop: bound keeps the KV cache on device; reference is the original control",
     )
     parser.add_argument("--cuda", action="store_true")

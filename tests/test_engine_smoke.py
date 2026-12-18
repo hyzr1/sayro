@@ -84,5 +84,4 @@ def test_bound_generator_matches_reference(engine, seed):
     bound = engine.generate(text, seed=seed)
     engine.generator = "reference"
     reference = engine.generate(text, seed=seed)
-    engine.generator = "bound"
     assert bound == reference
