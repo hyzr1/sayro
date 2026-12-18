@@ -134,7 +134,7 @@ class Engine:
         c, p, v, f = self._require_condition()
         t = self.tok.encode(text)
         ids = np.array([t.ids], np.int64)
-        pos = np.where(ids >= START_TOKEN, 0, np.arange(ids.size)[None] - 1)
+        pos = np.where(ids >= START_TOKEN, 0, np.arange(ids.size, dtype=np.int64)[None] - 1)
         ex = np.array([exaggeration], "f")
         empty = np.zeros((1, 16, 0, 64), "f")
         cache = {
@@ -204,7 +204,7 @@ class Engine:
         c, p, v, f = self._require_condition()
         t = self.tok.encode(text)
         ids = np.array([t.ids], np.int64)
-        pos = np.where(ids >= START_TOKEN, 0, np.arange(ids.size)[None] - 1)
+        pos = np.where(ids >= START_TOKEN, 0, np.arange(ids.size, dtype=np.int64)[None] - 1)
         cache = {
             i.name: np.zeros((1, 16, 0, 64), "f")
             for i in self.lm.get_inputs()
