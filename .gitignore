@@ -7,3 +7,10 @@ models/
 .venv/
 __pycache__/
 *.log
+*.flac
+*.npy
+*.gguf
+voice/llcuda/
+voice/vosk-model*/
+voice/soft_cache/
+voicefit/

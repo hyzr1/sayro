@@ -1,0 +1,104 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Sayro · Practice call</title>
+<style>body{font:17px/1.48 system-ui;background:#10191d;color:#eff5f3;max-width:680px;margin:5vh auto;padding:0 20px}header,form,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;color:#adf1ce}h1{font-size:43px;letter-spacing:-2px;margin:18px 0 0}p,small{color:#afc4ca}button,input{font:inherit;background:#25373c;color:white;border:0;border-radius:14px;padding:12px 16px}button{cursor:pointer}button:first-child{background:#aff1d0;color:#122822}button:disabled{opacity:.45}input{flex:1;min-width:150px}article{margin:14px 0;padding:12px 18px;background:#1c2b30;border-radius:16px;max-width:85%;white-space:pre-wrap}article.me{background:#27453e;margin-left:auto}small{display:block;font-size:13px;margin-top:6px}#log{height:40vh;overflow:auto;margin:20px 0}footer{font-size:14px;color:#99afb3;margin-top:16px}</style>
+<header><b>SAYRO / SMOOTH</b><span id=status>Connecting…</span></header>
+<h1>Talk to Sadie</h1><p>Try a sales call as a business owner. Headphones help keep Sadie’s voice out of your microphone.</p>
+<nav><button id=start disabled>Start mic call</button><button id=testSound>Test sound</button><button id=cut>Interrupt</button><button id=end>End call</button></nav>
+<label><input style="width:auto;min-width:0" type=checkbox id=bc> Experimental short acknowledgments</label><p id=trace>Adaptive timing enabled</p><div id=log aria-live=polite></div>
+<form><input placeholder="Or type a reply…" aria-label="Your reply" maxlength=350><button>Send</button></form>
+<footer>Local demo · No phone calls or bookings. Timing measures your last detected speech to scheduled playback. Cached and generated replies are labeled.</footer>
+<script>
+const $=s=>document.querySelector(s),statusEl=$('#status'),ws=new WebSocket('ws://127.0.0.1:18782');ws.binaryType='arraybuffer'
+let partial='',mode='',ctx,stream,proc,id=0,next=0,sources=[],last=0,active=false,run=0,ring=[],label,first=true,waiting=false,closed=false
+function state(t){statusEl.textContent=t}
+function line(t,m=false){let a=document.createElement('article');a.textContent=t;a.className=m?'me':'';let b=document.createElement('small');a.append(b);$('#log').append(a);$('#log').scrollTop=1e6;return b}
+function send(o){if(ws.readyState===1)ws.send(JSON.stringify({...o,id}))}
+let overlap=false,onset=0,limitMs=340,confidence=0,lastAck=-1e6,ack=new Audio('/ack.wav'),mix,ackOnce=false
+ack.volume=.52
+const [W1,W2]=window.projection||[null,null]
+let past=[],forecast=null,refresh=-1e6
+function predictActivity(now,loud){
+ if(!W1){return}
+ past.push([now,Number(loud),Number(sources.length>0&&next>ctx.currentTime)])
+ while(past.length && past[0][0]<now-5000)past.shift()
+ if(now-refresh<50)return
+ refresh=now
+ let f=[],times=[5000,3000,2000,1000,500,300,200,100,50,0]
+ for(let side of [1,2])for(let j=1;j<times.length;j++){
+ let sum=0,n=0
+ for(let r of past)if(now-r[0]<times[j-1]&&now-r[0]>=times[j]){sum+=r[side];n++}
+ f.push(sum/Math.max(1,n))}
+ function layer(x,W,fn){return W[0].map((_,i)=>fn(x.reduce((r,v,j)=>r+v*W[j][i],0)))}
+ forecast=layer(layer(f,W1,Math.tanh),W2,z=>1/(1+Math.exp(-z)))
+}
+function gain(v){if(mix)mix.gain.setTargetAtTime(v,ctx.currentTime,.013)}
+let shortProbe=false,backup=false,backupTurn=-1
+function clearBackup(){if(backup)globalThis.speechSynthesis?.cancel();backup=false;backupTurn=-1}
+function cutAudio(){clearBackup();id++;sources.forEach(s=>{s.onended=null;s.stop()});sources=[];next=0;first=true;waiting=false;overlap=false;gain(1);ack.pause()}
+function stop(){clearBackup();overlap=false;gain(1);ack.pause();partial='';id++;sources.forEach(s=>{s.onended=null;s.stop()});sources=[];next=0;active=false;run=0;ring=[];waiting=false;first=true;send({cancel:true});state(stream?'Listening':'Ready')}
+function finish(){past=[];forecast=null;if(proc)proc.disconnect();proc=null;stream?.getTracks().forEach(t=>t.stop());stream=null;stop();send({reset:true,cancel:true});$('#start').disabled=closed;state(closed?'Disconnected':'Call ended')}
+async function sound(){ctx??=new AudioContext({latencyHint:'interactive'});globalThis.speechSynthesis?.getVoices();if(!mix){mix=ctx.createGain();mix.connect(ctx.destination)}await ctx.resume()}
+ws.onopen=()=>{if(!W1){$('#bc').disabled=true;$('#trace').textContent='Basic timing · optional projection weights missing'}$('#start').disabled=false;state('Ready')}
+ws.onclose=()=>{closed=true;finish()}
+$('#testSound').onclick=async()=>{await sound();ack.currentTime=0;try{await ack.play();$('#trace').textContent='Sound check · you should hear “uh-huh”'}catch(e){state('Playback blocked');line(e.message)}}
+$('#end').onclick=finish;$('#cut').onclick=stop
+$('form').onsubmit=async ev=>{ev.preventDefault();let t=$('form input').value.trim();if(!t||closed)return;await sound();stop();line(t,true);$('form input').value='';last=performance.now();state('Thinking…');send({text:t})}
+$('#start').onclick=async()=>{try{
+ await sound();$('#start').disabled=true
+ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+ stop();$('#log').replaceChildren();send({reset:true,text:''});last=performance.now()
+ proc=ctx.createScriptProcessor(1024,1,1);ctx.createMediaStreamSource(stream).connect(proc);proc.connect(ctx.destination)
+ proc.onaudioprocess=ev=>{
+ if(!stream||ws.readyState!==1)return
+ let x=ev.inputBuffer.getChannelData(0),rate=ctx.sampleRate/16000,a=new Int16Array(Math.round(x.length/rate)),v=0
+ for(let i=0;i<a.length;i++){let y=x[Math.floor(i*rate)];v+=y*y;a[i]=Math.max(-32768,Math.min(32767,y*32767))}
+ let loud=Math.sqrt(v/a.length)>(sources.length?.032:.014),now=performance.now()
+ predictActivity(now,loud)
+ if(!active){ring.push(a);if(ring.length>12)ring.shift();run=loud?run+1:0;if(run<3)return;let pre=ring;ring=[];overlap=sources.length>0
+ if(overlap)gain(.22)
+ send({listen:true})
+ partial='';confidence=0;limitMs=340;onset=now;ackOnce=false;active=true;state('Hearing you…');pre.forEach(q=>ws.send(q))}
+ else ws.send(a)
+ if(loud)last=now
+ if(overlap && (/\b(stop|wait|hold on|no|hang on|don't)\b/.test(partial)||last-onset>440))cutAudio()
+ if(overlap && now-last>190){active=false;run=0;ring=[];gain(1);overlap=false;shortProbe=true;send({probe:true});return}
+ if(!overlap && $('#bc').checked && !ackOnce && !sources.length && now-last>160 && now-last<250 && now-onset>3000 && now-lastAck>15000 && confidence>.075 && forecast && forecast[1]>.25 && /\b(and|because|so|but|then|like|um|uh)$/.test(partial)){
+ ackOnce=true;lastAck=now;ack.currentTime=0;ack.play().catch(()=>{})
+ }
+ let limit=/\b(um|uh|like|and|well|so|because|i|or|but|the|to)$/.test(partial)?640:/\b(price|cost|not interested|call me back|how does it work)$/.test(partial)?240:limitMs
+ if(forecast && limit===limitMs && forecast[1]>.53)limit+=70
+ if(now-last>limit){active=false;run=0;state('Thinking…');shortProbe=false;send({probe:true})}
+ }
+}catch(e){finish();state('Mic unavailable · type below')}}
+ws.onmessage=ev=>{
+ if(typeof ev.data==='string'){
+ let m=JSON.parse(ev.data);if('partial'in m){if(active){partial=m.partial;limitMs=m.limit||340;confidence=m.ack||0;$('#trace').textContent=(overlap?'Listening during playback':'Listening')+' · '+limitMs+' ms · '+partial}return}if(m.id!==id)return
+ if('probed'in m){
+ if(!m.probed||shortProbe&&/^(yeah|yes|okay|ok|right|ah|uh|uh huh|mhm|sure|yep)$/.test(m.probed)){state(sources.length?'Speaking':'Listening');return}
+ cutAudio();$('#trace').textContent='Heard · '+m.probed;line(m.probed,true);state('Thinking…');send({text:m.probed});return}
+ if('heard'in m){if(m.heard)line(m.heard,true);else state('Listening')}
+ if(m.reply){
+ ack.pause();mode=m.mode;label=line(m.reply);label.textContent=m.mode+' · preparing audio';first=true
+ const turn=id,tag=label
+ setTimeout(()=>{
+ if(id!==turn||!first||tag!==label||closed)return
+ const synth=globalThis.speechSynthesis,voice=synth?.getVoices().find(v=>v.localService&&/^en/i.test(v.lang))
+ if(!voice){tag.textContent='GPU delayed · waiting for audio';return}
+ const u=new SpeechSynthesisUtterance(m.reply);u.voice=voice
+ u.onend=()=>{if(turn===id){backup=false;state(stream?'Listening':'Ready')}}
+ u.onerror=()=>{if(turn===id){backup=false;tag.textContent='Backup unavailable · try Test sound';state('Audio error')}}
+ backup=true;backupTurn=turn;tag.textContent='GPU delayed · local backup voice';state('Backup voice');synth.speak(u)
+ },3000)
+ }
+ if(m.error){first=false;state('Error');line(m.error)}
+ if(m.done){if(backupTurn===id)return;waiting=m.end;if(!sources.length){if(waiting)finish();else state(stream?'Listening':'Ready')}}
+ return}
+ if(backupTurn===id)return
+ if(new DataView(ev.data).getUint32(0,true)!==id)return
+ let a=new Int16Array(ev.data,4),b=ctx.createBuffer(1,a.length,24000),d=b.getChannelData(0)
+ for(let i=0;i<a.length;i++)d[i]=a[i]/32768
+ let s=ctx.createBufferSource();s.buffer=b;s.connect(mix);if(!first&&ctx.currentTime>next)label.textContent+=" · gap "+Math.round((ctx.currentTime-next)*1000)+" ms";next=Math.max(next,ctx.currentTime+(first?(mode==='cached'?.015:.100):.005))
+ if(first){$('#trace').textContent='Playing Sadie · use Test sound if silent';label.textContent=mode;label.textContent+=' · '+Math.round(performance.now()-last+(next-ctx.currentTime)*1000)+' ms';first=false}
+ sources.push(s);s.onended=()=>{sources=sources.filter(q=>q!==s);if(!sources.length){if(waiting)finish();else state(stream?'Listening':'Ready')}}
+ s.start(next);next+=b.duration;state('Speaking')
+}
+</script>

@@ -46,3 +46,5 @@ python say.py "Oh, okay. So when you're out on a job, you're, like... you're jus
 ~~~
 
 Set `--decoder full` for the original ten-step FP32 decoder. The speech transformer remains INT4. Each CLI call generates a complete utterance. See [voice experiment notes](VOICE_EXPERIMENTS.md) for the mixed-decoder baseline, known artifacts and comparison method.
+
+See [voice experiments](voice/README.md) for full-quality offline rendering and the Smooth local practice call.

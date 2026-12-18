@@ -5,7 +5,7 @@ import numpy as np
 from onnx import numpy_helper as nh, helper as h
 
 
-def make(bits, steps):
+def make(bits, steps, output="models/three.onnx"):
     m = onnx.load("models/conditional_decoder.onnx")
     g = m.graph
     D = {w.name: w for w in g.initializer}
@@ -77,7 +77,7 @@ def make(bits, steps):
     print("matmuls", sum(n.op_type == "MatMulNBits" for n in g.node), flush=True)
 
     onnx.checker.check_model(m)
-    onnx.save(m, "models/three.onnx")
+    onnx.save(m, output)
 
 
 if __name__ == "__main__":
