@@ -1,0 +1,3 @@
+# Separate environment for train_lora.py. For CUDA, install the matching torch build first.
+chatterbox-tts==0.1.7
+peft==0.22.0

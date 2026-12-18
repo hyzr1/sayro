@@ -5,6 +5,8 @@ stream-clips/
 realism/
 listening/
 data/
+runs/
+.venv-train/
 ratings-*.json
 *.wav
 *.mp4

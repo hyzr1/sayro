@@ -67,19 +67,35 @@ python dataset.py split data/manifest.jsonl --holdout 0.15 --out data/splits
 
 It also prints hours per speaker. `split` assigns whole sessions to train or held-out, so held-out scores are never on calls the model trained on. The tool only checks that each line names a consent record. It cannot check that consent itself.
 
-## 5. LoRA training (not built yet)
+## 5. LoRA training
 
-Training needs three things that aren't here:
+[train_lora.py](train_lora.py) trains a rank-16 LoRA on the T3 speech transformer, with S3Gen and the voice encoder frozen. Use a separate environment from the ONNX demo, because chatterbox-tts pins its own package versions. On a CUDA machine, install the matching PyTorch build first.
 
-- authorized dialogue (typically a few hours from the target speaker style)
-- the original PyTorch Chatterbox checkpoint
-- a CUDA GPU
+~~~sh
+python -m venv .venv-train
+.venv-train/Scripts/python -m pip install -r requirements-train.txt
+python -c "from huggingface_hub import snapshot_download; print(snapshot_download('ResembleAI/chatterbox'))"   # prints CKPT
+python train_lora.py prepare data/splits/train.jsonl data/splits/heldout.jsonl --ckpt CKPT --out data/prepared
+python train_lora.py train data/prepared --ckpt CKPT --out runs/lora1 --steps 2000
+python train_lora.py merge runs/lora1/best --ckpt CKPT --out runs/lora1/merged
+~~~
 
-The roadmap's recipe:
+- **prepare** turns each utterance into text tokens and S3 speech tokens once. Each speaker is conditioned on one fixed reference (their longest training clip, or `--reference`), as at inference.
+- **train** updates 11.3M of 544M parameters (attention and MLP projections). It uses AdamW at 1e-4 with warmup and cosine decay, accumulates 8 utterances per step and uses bf16 on CUDA. It scores held-out sessions every 100 steps and keeps the best adapter. `runs/lora1/log.jsonl` records every step.
+- **merge** folds the adapter into a full `t3_cfg.safetensors` that loads in `ChatterboxTTS.from_local`. Copy the other four checkpoint files beside it.
 
-1. Train a rank-16 LoRA on T3 with S3Gen frozen.
-2. Merge the LoRA into the weights.
-3. Export to ONNX and requantize to INT4 like `language_model_q4`.
-4. Score with steps 2 and 3 against the best reference-conditioning setting.
+The library's own `T3.loss` scores each speech position against its own input token, and passes logits in the wrong layout for `cross_entropy`. This script uses a shifted next-token loss on speech tokens instead.
 
-The merged model must pass `bench.py` and `compare.py` with no new failures before it is worth a listening test.
+**Checked on CPU, without real data.** A 12-clip practice set made from Sayro's own default-voice output ran through every step: `dataset.py split`, `prepare`, 6 training steps (about 12 s each on a Ryzen 5 3600XT), `merge`, then loading the merged model and synthesizing a line. Held-out loss went from 3.46 to 3.17. A pretrained model that predicts the next token correctly should start around there; chance would be about 9.0. This shows the code works. It says nothing about realism, because the data was the model's own speech.
+
+**Still needed:**
+
+- authorized conversational recordings, a few hours from the target speaking style, prepared with `dataset.py`
+- a CUDA GPU. At about 12 s per utterance-step on CPU, real training is impractical without one.
+- a verified ONNX export. [export_lm.py](export_lm.py) rewrites the 4-bit weights of the pinned `language_model_q4` graph from a merged `t3_cfg.safetensors`, keeping every input, output and cache layout, so Sayro's engine runs it unchanged. It has not been run yet. Check it first with `python export_lm.py CKPT/t3_cfg.safetensors --verify`, which must reproduce the pinned model byte for byte from the original weights. Then export the merged model:
+
+~~~sh
+python export_lm.py runs/lora1/merged/t3_cfg.safetensors --out models/language_model_lora_q4.onnx
+~~~
+
+Then compare the merged model against the best reference-conditioning setting, with `bench.py` and `compare.py` first (no new failures), and then a blind listening test.
