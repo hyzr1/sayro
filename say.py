@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--seed", type=int, default=41)
     parser.add_argument("--cuda", action="store_true")
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
+    parser.add_argument("--models", default="models", help="Folder of ONNX files, e.g. one with a fine-tuned language_model_q4.onnx")
     parser.add_argument("--generator", choices=["bound", "reference"], default="reference")
     parser.add_argument("--exaggeration", type=float, default=0.48)
     parser.add_argument("--temperature", type=float, default=0.77)
@@ -31,7 +32,7 @@ def main():
 
     from sayro_engine import SAMPLE_RATE, Engine
 
-    engine = Engine(args.decoder, args.cuda, generator=args.generator)
+    engine = Engine(args.decoder, args.cuda, models=args.models, generator=args.generator)
     engine.condition(audio)
     for i in range(args.runs):
         s = engine.synthesize(args.text, args.seed, args.exaggeration, args.temperature)

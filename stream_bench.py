@@ -116,6 +116,7 @@ def main():
     parser.add_argument("--label", default="stream")
     parser.add_argument("--output")
     parser.add_argument("--decoder", choices=["three", "full"], default="three")
+    parser.add_argument("--models", default="models", help="Folder of ONNX files, e.g. one with a fine-tuned language_model_q4.onnx")
     parser.add_argument("--generator", choices=["bound", "reference"], default="reference")
     parser.add_argument("--cuda", action="store_true")
     parser.add_argument("--threads", type=int, default=4)
@@ -173,7 +174,7 @@ def main():
     from bench import cpu_name, git_state, gpu_name
     from sayro_engine import Engine
 
-    engine = Engine(args.decoder, args.cuda, threads=args.threads, generator=args.generator)
+    engine = Engine(args.decoder, args.cuda, models=args.models, threads=args.threads, generator=args.generator)
     engine.condition(reference)
     reference_sha = sb.sha256_file(args.reference)
     records = []
